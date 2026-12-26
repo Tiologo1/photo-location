@@ -98,6 +98,11 @@ footer{color:var(--muted);font-size:13px;line-height:1.5;padding:0 0 28px}.small
   </div>
 
   <div class="card">
+    <h2>Phone &amp; file information</h2>
+    <p class="muted">Everything this browser can legally read. Sender IP/MAC and capture-time IP/MAC are not stored in normal photos; MAC cannot be read on iPhone or web.</p>
+    <div id="deviceResult"></div>
+  </div>
+  <div class="card">
     <h2>History on this device</h2>
     <p class="muted">Saved only in this browser. Tap an item to see it again.</p>
     <div id="history" class="history"></div>
@@ -262,8 +267,20 @@ function makeThumb(file){
     img.src=url;
   });
 }
+function renderDevice(file){
+  const n=navigator,c=n.connection||{};
+  const rows=[["File",file?file.name:"—"],["Type",file?file.type||"—":"—"],
+   ["Size",file?Math.round(file.size/1024)+" KB":"—"],
+   ["File modified",file&&file.lastModified?new Date(file.lastModified).toLocaleString():"—"],
+   ["Device / browser",n.userAgent||"—"],["Platform",n.platform||"—"],
+   ["Language",n.language||"—"],["Timezone",Intl.DateTimeFormat().resolvedOptions().timeZone||"—"],
+   ["Screen",screen.width+" × "+screen.height],["Network",c.effectiveType||"Not exposed"],
+   ["MAC address","Not available on iPhone/web"],["Sender IP","Not stored in photo"]];
+  $("deviceResult").innerHTML='<dl class="kv">'+rows.map(r=>"<dt>"+esc(r[0])+"</dt><dd>"+esc(r[1])+"</dd>").join("")+"</dl>";
+}
 async function handleFile(file){
   if(!file)return;
+  renderDevice(file);
   showError("photoError","");$("photoOk").style.display="none";
   if(!file.type.startsWith("image/")){showError("photoError","Please choose an image file.");return;}
   preview.src=URL.createObjectURL(file);preview.style.display="block";
@@ -369,7 +386,7 @@ function renderHistory(){
   });
 }
 $("clearBtn").onclick=()=>{localStorage.removeItem(HKEY);renderHistory();};
-renderHistory();
+renderHistory();renderDevice(null);
 
 if("serviceWorker" in navigator && location.protocol.startsWith("http")){
   navigator.serviceWorker.register("sw.js").catch(()=>{});
