@@ -47,7 +47,7 @@ footer{color:var(--muted);font-size:13px;line-height:1.5;padding:0 0 28px}.small
 <section>
   <div class="card">
     <h2>1. Choose a photo</h2>
-    <p class="muted">Works best with original JPEG photos from a phone camera. Screenshots and photos sent through some apps often have GPS removed.</p>
+    <p class="muted">Pick any old or new original camera photo, including iPhone HEIC. Its location shows immediately below. Screenshots and photos sent through some apps often have GPS removed.</p>
     <div id="drop" class="drop" tabindex="0" role="button" aria-label="Choose a photo">
       <strong>Drop a photo here</strong>
       <span class="muted">or tap to pick one from this device</span>
@@ -118,20 +118,24 @@ let current=null; // {lat,lon,addressText,source,fileName,thumb,when}
 
 /* ---------- EXIF GPS parser (JPEG, in-browser, no library) ---------- */
 function parseExifGps(buffer){
-  const v=new DataView(buffer);
-  if(v.byteLength<4||v.getUint16(0)!==0xFFD8) return null; // not JPEG
-  let off=2;
-  while(off+4<=v.byteLength){
-    const marker=v.getUint16(off); off+=2;
-    if(marker===0xFFDA||marker===0xFFD9) break; // start of scan / end
-    const len=v.getUint16(off);
-    if(marker===0xFFE1 && off+10<=v.byteLength &&
-       v.getUint32(off+2)===0x45786966 && v.getUint16(off+6)===0x0000){ // "Exif\0\0"
-      return readTiff(v,off+8);
+  const v=new DataView(buffer),bytes=new Uint8Array(buffer);
+  // JPEG, HEIC/HEIF (iPhone), PNG and TIFF all carry an EXIF TIFF block.
+  // Find every "Exif\0\0" header, and also a bare TIFF header, then read GPS.
+  const starts=[];
+  for(let i=0;i+6<=bytes.length;i++){
+    if(bytes[i]===0x45&&bytes[i+1]===0x78&&bytes[i+2]===0x69&&bytes[i+3]===0x66&&bytes[i+4]===0&&bytes[i+5]===0){
+      starts.push(i+6);i+=5;
     }
-    off+=len;
   }
-  return null;
+  if(bytes.length>=4&&((bytes[0]===0x49&&bytes[1]===0x49&&bytes[2]===42&&bytes[3]===0)||
+     (bytes[0]===0x4D&&bytes[1]===0x4D&&bytes[2]===0&&bytes[3]===42))) starts.unshift(0);
+  let fallback=null;
+  for(const start of starts){
+    const parsed=readTiff(v,start);
+    if(parsed&&parsed.gps)return parsed;
+    if(parsed&&!fallback)fallback=parsed;
+  }
+  return fallback;
 }
 function readTiff(v,start){
   const little=v.getUint16(start)===0x4949; // "II"
@@ -245,6 +249,8 @@ async function handleFile(file){
   showError("photoError","");$("photoOk").style.display="none";
   if(!file.type.startsWith("image/")){showError("photoError","Please choose an image file.");return;}
   preview.src=URL.createObjectURL(file);preview.style.display="block";
+  $("resultHint").textContent="Reading this photo's location now…";
+  $("result").innerHTML="";
   const thumb=await makeThumb(file);
   let parsed=null;
   try{parsed=parseExifGps(await file.arrayBuffer());}catch(e){}
