@@ -1,0 +1,1 @@
+{"background_color":"#f4f7fb","description":"See where a photo was taken: GPS, street address, geography and approximate IP location.","display":"standalone","icons":[{"purpose":"any","sizes":"any","src":"icon.svg","type":"image/svg+xml"}],"name":"Photo Location","scope":".","short_name":"Photo Location","start_url":".","theme_color":"#0b5cad"}
