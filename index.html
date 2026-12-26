@@ -86,6 +86,11 @@ footer{color:var(--muted);font-size:13px;line-height:1.5;padding:0 0 28px}.small
 
 <aside>
   <div class="card">
+    <h2>Current location now</h2>
+    <p class="muted">Where this device is now, separate from where the photo was taken. A photo file does not contain the sender's current location.</p>
+    <div id="currentResult"><p class="muted">Pick a photo or tap Use my current location.</p></div>
+  </div>
+  <div class="card">
     <h2>IP location <span class="badge warn">Approximate</span></h2>
     <p class="muted">This is separate from the photo GPS. It shows the internet connection this device is using right now, and it can be off by a city or more — especially on mobile data or a VPN.</p>
     <div id="ipResult"><p class="muted">Checking…</p></div>
@@ -225,13 +230,26 @@ async function showLocation({lat,lon,source,fileName,thumb,taken,save=true}){
   $("lat").value=lat;$("lon").value=lon;
   if(save)addHistory(current);
 }
-function showNoGps(fileName){
+function showNoGps(fileName,taken){
   current=null;$("mapLink").style.display="none";$("copyBtn").style.display="none";
   $("resultHint").innerHTML='<span class="badge bad">No GPS in this photo</span>';
   $("result").innerHTML='<div class="notice">This photo does not contain GPS location. That often happens with screenshots, downloads, or photos shared through apps that remove location. Try the original camera photo, turn on Location for the camera, or use “Use my current location” below.</div>'+
-   '<dl class="kv"><dt>File</dt><dd>'+esc(fileName||"—")+'</dd></dl>';
+   '<dl class="kv"><dt>File</dt><dd>'+esc(fileName||"—")+'</dd><dt>Photo taken</dt><dd>'+esc(taken||"Date not in this photo")+'</dd></dl>';
 }
 
+async function showCurrentNow(){
+  loadIp();
+  if(!navigator.geolocation)return;
+  $("currentResult").innerHTML='<p class="muted">Finding current location…</p>';
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    const lat=pos.coords.latitude,lon=pos.coords.longitude;
+    let addr=null;try{addr=await reverseGeocode(lat,lon);}catch(e){}
+    $("currentResult").innerHTML='<dl class="kv"><dt>Current address</dt><dd>'+esc(addr?addr.text:"Address lookup unavailable")+
+      '</dd><dt>Coordinates</dt><dd>'+lat.toFixed(6)+", "+lon.toFixed(6)+'</dd><dt>Checked</dt><dd>'+esc(new Date().toLocaleString())+'</dd></dl>';
+  },err=>{
+    $("currentResult").innerHTML='<div class="notice">Current location not allowed yet. Tap Use my current location and Allow. IP location below is approximate.</div>';
+  },{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+}
 /* ---------- Photo handling ---------- */
 function makeThumb(file){
   return new Promise(resolve=>{
@@ -258,8 +276,9 @@ async function handleFile(file){
     $("photoOk").textContent="GPS found in this photo.";$("photoOk").style.display="block";
     await showLocation({lat:parsed.gps.lat,lon:parsed.gps.lon,source:"Photo GPS (EXIF)",fileName:file.name,thumb,taken:parsed.taken});
   }else{
-    showNoGps(file.name);
+    showNoGps(file.name,parsed?parsed.taken:null);
   }
+  showCurrentNow();
 }
 drop.addEventListener("click",()=>fileInput.click());
 drop.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();fileInput.click();}});
